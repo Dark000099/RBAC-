@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RBAC account workflow prototype</title>
+<style>
+  :root {
+    --bg: #070b10;
+    --panel: #0d141c;
+    --panel-2: #111b25;
+    --line: #26313d;
+    --text: #e8eef4;
+    --muted: #91a1b1;
+    --green: #42d392;
+    --amber: #f2b84b;
+    --red: #ff7272;
+    --cyan: #67cbe5;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 18% 0%, rgba(66, 211, 146, .08), transparent 28rem),
+      linear-gradient(180deg, #080d13, var(--bg));
+    color: var(--text);
+    font: 14px/1.45 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  button, input, select { font: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible, select:focus-visible {
+    outline: 2px solid var(--cyan);
+    outline-offset: 2px;
+  }
+  .shell { max-width: 1240px; margin: 0 auto; padding: 26px; }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    border-bottom: 1px solid var(--line); padding-bottom: 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .mark {
+    width: 38px; height: 38px; display: grid; place-items: center; border-radius: 9px;
+    border: 1px solid rgba(66, 211, 146, .5); color: var(--green);
+    background: rgba(66, 211, 146, .08); font: 700 17px/1 ui-monospace, monospace;
+  }
+  h1 { margin: 0; font-size: 19px; letter-spacing: -.02em; }
+  .subtitle { color: var(--muted); margin: 3px 0 0; font-size: 12px; }
+  .role-switch { display: flex; align-items: center; gap: 7px; }
+  .role-label { color: var(--muted); font: 11px ui-monospace, monospace; margin-right: 4px; }
+  .role-button, .tab {
+    border: 1px solid var(--line); background: var(--panel); color: var(--muted);
+    border-radius: 7px; padding: 8px 12px; text-decoration: none;
+  }
+  .role-button:hover, .tab:hover { color: var(--text); border-color: #3b4b5d; }
+  .role-button.active { color: #06110b; background: var(--green); border-color: var(--green); font-weight: 700; }
+  .prototype-note {
+    display: inline-flex; margin-top: 18px; padding: 5px 9px; border-radius: 5px;
+    border: 1px solid rgba(103, 203, 229, .35); color: var(--cyan);
+    background: rgba(103, 203, 229, .07); font: 10px ui-monospace, monospace;
+  }
+  .nav {
+    display: flex; flex-wrap: wrap; gap: 6px; margin: 20px 0;
+    border-bottom: 1px solid var(--line); padding-bottom: 14px;
+  }
+  .tab.active { color: var(--green); border-color: rgba(66, 211, 146, .65); background: rgba(66, 211, 146, .08); }
+  .panel { display: none; animation: enter .18s ease-out; }
+  .panel.active { display: block; }
+  @keyframes enter { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+  .page-head { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; margin-bottom: 16px; }
+  h2 { margin: 0; font-size: 21px; letter-spacing: -.025em; }
+  h3 { margin: 0; font-size: 14px; }
+  p { margin: 5px 0 0; color: var(--muted); }
+  .primary, .secondary, .danger {
+    border-radius: 7px; padding: 9px 13px; border: 1px solid transparent; font-weight: 650;
+  }
+  .primary { background: var(--green); color: #06110b; }
+  .primary:hover { filter: brightness(1.08); }
+  .secondary { background: var(--panel-2); border-color: var(--line); color: var(--text); }
+  .secondary:hover { border-color: #3b4b5d; }
+  .danger { background: rgba(255, 114, 114, .08); border-color: rgba(255, 114, 114, .38); color: var(--red); }
+  .danger:hover { background: rgba(255, 114, 114, .14); }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+  .badge { border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; font: 10px ui-monospace, monospace; color: var(--muted); }
+  .badge.green { color: var(--green); border-color: rgba(66, 211, 146, .35); }
+  .badge.amber { color: var(--amber); border-color: rgba(242, 184, 75, .35); }
+  .badge.red { color: var(--red); border-color: rgba(255, 114, 114, .35); }
+  .account-list { display: grid; gap: 8px; }
+  .account-row {
+    display: grid; grid-template-columns: minmax(170px, 1.4fr) 1fr auto; gap: 14px;
+    align-items: center; padding: 12px 13px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .account-name { font-weight: 650; }
+  .meta { color: var(--muted); font: 11px ui-monospace, monospace; margin-top: 2px; }
+  .form { display: grid; gap: 11px; margin-top: 14px; }
+  .form[hidden] { display: none; }
+  label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+  input, select {
+    width: 100%; border: 1px solid var(--line); border-radius: 7px; padding: 9px 10px;
+    background: #091019; color: var(--text);
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .request {
+    display: grid; gap: 11px; padding: 14px; border: 1px solid var(--line);
+    background: var(--panel-2); border-radius: 8px;
+  }
+  .request-top { display: flex; justify-content: space-between; gap: 14px; }
+  .temp-password {
+    padding: 11px 12px; border: 1px dashed rgba(242, 184, 75, .6); border-radius: 7px;
+    color: var(--amber); background: rgba(242, 184, 75, .07); font: 13px ui-monospace, monospace;
+  }
+  .status { min-height: 21px; color: var(--amber); font-size: 12px; }
+  .status.ok { color: var(--green); }
+  .status.bad { color: var(--red); }
+  .history { border-top: 1px solid var(--line); margin-top: 13px; padding-top: 13px; }
+  .forced {
+    display: none; margin-bottom: 14px; padding: 11px 13px; border-radius: 8px;
+    border: 1px solid rgba(242, 184, 75, .55); background: rgba(242, 184, 75, .07); color: var(--amber);
+  }
+  .forced.show { display: block; }
+  .toast {
+    position: fixed; right: 22px; bottom: 22px; max-width: 360px; transform: translateY(20px); opacity: 0;
+    background: #14202b; border: 1px solid #3b4b5d; color: var(--text); border-radius: 8px;
+    padding: 11px 14px; box-shadow: 0 12px 35px rgba(0,0,0,.35); pointer-events: none;
+    transition: .2s ease;
+  }
+  .toast.show { transform: none; opacity: 1; }
+  .review { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 18px; }
+  .review-options { display: flex; gap: 8px; }
+  @media (max-width: 800px) {
+    .shell { padding: 16px; }
+    .topbar, .page-head, .review { align-items: stretch; flex-direction: column; }
+    .grid { grid-template-columns: 1fr; }
+    .account-row { grid-template-columns: 1fr; }
+    .role-switch { flex-wrap: wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="mark">RB</div>
+      <div>
+        <h1>Access Control Console</h1>
+        <p>Interactive account-workflow prototype</p>
+      </div>
+    </div>
+    <div class="role-switch" aria-label="Preview role">
+      <span class="role-label">Preview role</span>
+      <button class="role-button active" id="role-admin" aria-pressed="true">Admin</button>
+      <button class="role-button" id="role-faculty" aria-pressed="false">Faculty</button>
+      <button class="role-button" id="role-student" aria-pressed="false">Student</button>
+    </div>
+  </header>
+
+  <div class="prototype-note">Single-app prototype · localhost:3000 · actions update this page only</div>
+
+  <nav class="nav" aria-label="Application sections">
+    <button class="tab admin-only" id="tab-portal" data-tab="portal">Admin Portal</button>
+    <button class="tab" data-tab="students">Students</button>
+    <button class="tab" data-tab="courses">Courses</button>
+    <button class="tab admin-only" id="tab-permissions" data-tab="permissions">Permissions</button>
+    <button class="tab admin-only" id="tab-audit" data-tab="audit">Audit log</button>
+    <button class="tab admin-only" id="tab-accounts" data-tab="accounts">Admin Accounts</button>
+    <button class="tab admin-only" id="tab-password-requests" data-tab="password-requests">Password Requests</button>
+    <button class="tab" id="tab-settings" data-tab="settings">Settings</button>
+    <a class="tab" id="open-graph" href="/graph">3D Graph ↗</a>
+  </nav>
+
+  <section class="panel" id="panel-portal" data-panel="portal">
+    <div class="page-head">
+      <div><h2>Admin Portal</h2><p>One operational view for ownership, access health, account lifecycle, and password-request duty.</p></div>
+      <span class="badge green">Protected workspace</span>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-head"><div><h3>Access posture</h3><p>Current server-enforced policy coverage.</p></div><span class="badge green">Default deny</span></div>
+        <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+          <div><div class="account-name" id="portal-admin-count">2</div><div class="meta">Administrators</div></div>
+          <div><div class="account-name" id="portal-faculty-count">1</div><div class="meta">Faculty accounts</div></div>
+          <div><div class="account-name" id="portal-student-count">1</div><div class="meta">Student accounts</div></div>
+        </div>
+        <div class="history"><p>Faculty can View, Add, and Edit students and courses. Delete and account-management duties remain administrator-only.</p></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><div><h3>Administrative duties</h3><p>Items needing attention.</p></div><span class="badge amber" id="portal-pending-count">0</span></div>
+        <div class="request">
+          <div class="request-top"><span><strong>Password requests</strong><br><span class="meta" id="portal-pending-summary">0 pending</span></span><span class="badge amber">Review</span></div>
+          <div class="actions"><button class="secondary" id="open-requests" data-open-tab="password-requests">Open requests</button></div>
+        </div>
+        <div class="request" style="margin-top:9px">
+          <div class="request-top"><span><strong>User accounts</strong><br><span class="meta" id="portal-account-summary">4 active accounts</span></span><span class="badge green">Managed</span></div>
+          <div class="actions"><button class="secondary" id="open-accounts" data-open-tab="accounts">Open accounts</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <div class="card-head"><div><h3>Owner control checklist</h3><p>Complete operational responsibilities from one place.</p></div><span class="badge">Admin-only</span></div>
+      <div class="grid" style="grid-template-columns:repeat(2,1fr)">
+        <div class="request"><strong>Identity ownership</strong><p>Create named accounts, assign least-privilege roles, and deactivate stale access without deleting audit history.</p></div>
+        <div class="request"><strong>Credential recovery</strong><p>Review student requests, issue one-time temporary passwords, reject invalid requests, and require immediate change.</p></div>
+        <div class="request"><strong>Policy oversight</strong><p>Keep permissions default-deny and retain visibility into every authorization decision.</p></div>
+        <div class="request"><strong>Accountability</strong><p>Record account creation, reset issuance, rejection, deactivation, and password changes in the audit trail.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-students" data-panel="students">
+    <div class="card">
+      <div class="card-head"><div><h2>Student records</h2><p>View-only preview for Student. Faculty can add and edit.</p></div><span class="badge">6 records</span></div>
+      <p>Student record management remains available from the existing Students tab.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-courses" data-panel="courses">
+    <div class="card">
+      <div class="card-head"><div><h2>Course records</h2><p>View-only preview for Student. Faculty can add and edit.</p></div><span class="badge">5 records</span></div>
+      <p>Course record management remains available from the existing Courses tab.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-permissions" data-panel="permissions">
+    <div class="card">
+      <div class="card-head"><div><h2>Permissions matrix</h2><p>Admin-only policy overview.</p></div><span class="badge green">Default deny</span></div>
+      <p>The existing role/resource/action matrix remains available to administrators.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-audit" data-panel="audit">
+    <div class="card">
+      <div class="card-head"><div><h2>Audit log</h2><p>Admin-only accountability trail.</p></div><span class="badge">Protected</span></div>
+      <p>Account creation, resets, rejections, and password changes will appear here.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-accounts" data-panel="accounts">
+    <div class="page-head">
+      <div><h2>Admin Accounts</h2><p>Only administrators can create, reset, or deactivate user accounts.</p></div>
+      <button class="primary" id="create-account">Create account</button>
+    </div>
+    <div class="card">
+      <div class="card-head"><div><h3>User accounts</h3><p>Audit history is retained when an account is deactivated.</p></div><span class="badge" id="account-count">4 active</span></div>
+      <div class="account-list" id="account-list"></div>
+      <form class="form" id="account-form" hidden>
+        <label>Username<input id="new-username" autocomplete="off" required></label>
+        <label>Display name<input id="new-display-name" required></label>
+        <label>Role<select id="new-role"><option value="ADMIN">Admin</option><option value="FACULTY">Faculty</option><option value="STUDENT">Student</option></select></label>
+        <div class="actions"><button class="primary" type="submit" id="save-account">Create account</button><button class="secondary" type="button" id="cancel-account">Cancel</button></div>
+      </form>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-password-requests" data-panel="password-requests">
+    <div class="page-head"><div><h2>Password Requests</h2><p>Students request a reset; administrators generate or reject it.</p></div><span class="badge amber">Admin only</span></div>
+    <div class="grid">
+      <div class="card">
+        <div class="card-head"><div><h3>Pending request</h3><p id="request-student-name">No request submitted</p></div><span class="badge amber" id="request-status-admin">No request</span></div>
+        <div class="request">
+          <p>Generate a random temporary password. It appears in the student’s Settings and must be changed before normal app access.</p>
+          <div class="temp-password" id="temporary-password" hidden></div>
+          <div class="actions"><button class="primary" id="generate-password" disabled>Generate temporary password</button><button class="danger" id="reject-request" disabled>Reject request</button></div>
+          <div class="status" id="admin-request-feedback" aria-live="polite"></div>
+        </div>
+        <div class="history"><h3>Recent history</h3><p>Completed and rejected requests remain visible for accountability.</p></div>
+      </div>
+      <div class="card">
+        <h3>Request rules</h3>
+        <div class="history" style="border-top:0;margin-top:12px;padding-top:0">
+          <p>1. Student submits a request from Settings.</p>
+          <p>2. Any administrator may generate or reject it.</p>
+          <p>3. Student receives the temporary password in Settings.</p>
+          <p>4. Student must replace it before normal app access.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-settings" data-panel="settings">
+    <div class="forced" id="forced-reset">Temporary password active. Change it before using the rest of the app.</div>
+    <div class="page-head"><div><h2>Settings</h2><p id="settings-subtitle">Manage your own password.</p></div><span class="badge green" id="settings-role">Admin</span></div>
+    <div class="grid">
+      <div class="card student-only" id="request-card" hidden>
+        <div class="card-head"><div><h3>Password request</h3><p>Only administrators can approve password resets.</p></div><span class="badge amber" id="request-status">No active request</span></div>
+        <div class="actions" style="margin-top:14px"><button class="secondary" id="request-reset">Request password reset</button></div>
+        <div class="temp-password" id="student-temporary-password" hidden></div>
+      </div>
+      <div class="card">
+        <h3>Change password</h3>
+        <form class="form" id="password-form">
+          <label>Current password<input id="current-password" type="password" required></label>
+          <label>New password<input id="new-password" type="password" required></label>
+          <label>Confirm new password<input id="confirm-password" type="password" required></label>
+          <div><button class="primary" type="submit" id="change-password">Update password</button></div>
+          <div class="status" id="password-status" aria-live="polite"></div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <div class="review">
+    <div><h3>Does this workflow match what you need?</h3><p>Select an answer; it is recorded for the implementation handoff.</p></div>
+    <div class="review-options">
+      <button class="primary" data-choice="approve-account-layout">Approve layout</button>
+      <button class="secondary" data-choice="revise-account-layout">Request changes</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const state = {
+    role: "ADMIN",
+    tab: "accounts",
+    accounts: [
+      { username: "admin", name: "Alice Administrator", role: "ADMIN", active: true },
+      { username: "admin2", name: "Second Administrator", role: "ADMIN", active: true },
+      { username: "faculty", name: "Prof. Tanvir Kumar", role: "FACULTY", active: true },
+      { username: "student", name: "Riya Sharma", role: "STUDENT", active: true }
+    ],
+    request: null,
+    temporaryPassword: null,
+    mustChange: false
+  };
+
+  const $ = (selector) => document.querySelector(selector);
+  const $$ = (selector) => [...document.querySelectorAll(selector)];
+  const roleNames = { ADMIN: "Admin", FACULTY: "Faculty", STUDENT: "Student" };
+
+  function toast(message) {
+    const node = $("#toast");
+    node.textContent = message;
+    node.classList.add("show");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => node.classList.remove("show"), 2200);
+  }
+
+  function record(action, detail) {
+    if (window.brainstorm) window.brainstorm.send({ type: "prototype-action", action, detail });
+  }
+
+  function setTab(name) {
+    const allowed = {
+      ADMIN: ["portal", "students", "courses", "permissions", "audit", "accounts", "password-requests", "settings"],
+      FACULTY: ["students", "courses", "settings"],
+      STUDENT: ["students", "courses", "settings"]
+    }[state.role];
+    if (!allowed.includes(name)) return;
+    state.tab = name;
+    $$(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.tab === name));
+    $$(".panel").forEach((panel) => panel.classList.toggle("active", panel.dataset.panel === name));
+    record("tab", name);
+  }
+
+  function setRole(role) {
+    state.role = role;
+    $$(".role-button").forEach((button) => {
+      const active = button.id === `role-${role.toLowerCase()}`;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
+    $$(".admin-only").forEach((node) => node.hidden = role !== "ADMIN");
+    $$(".student-only").forEach((node) => node.hidden = role !== "STUDENT");
+    $("#settings-role").textContent = roleNames[role];
+    $("#settings-subtitle").textContent = role === "STUDENT"
+      ? "Request an administrator reset and manage your own password."
+      : "Manage your own password.";
+    setTab(role === "ADMIN" ? "portal" : "settings");
+    render();
+    record("role", role);
+  }
+
+  function renderAccounts() {
+    const list = $("#account-list");
+    list.innerHTML = state.accounts.map((account) => `
+      <div class="account-row" data-account-row>
+        <div><div class="account-name">${account.username}</div><div class="meta">${account.name}</div></div>
+        <div><span class="badge ${account.role === "ADMIN" ? "green" : ""}">${roleNames[account.role]}</span></div>
+        <div class="meta">${account.active ? "Active" : "Deactivated"}</div>
+      </div>`).join("");
+    $("#account-count").textContent = `${state.accounts.filter((account) => account.active).length} active`;
+  }
+
+  function renderRequest() {
+    const request = state.request;
+    const studentName = request ? request.name : "No request submitted";
+    const requestLabels = {
+      PENDING: "Pending",
+      REJECTED: "Rejected",
+      TEMP_PASSWORD_ISSUED: "Temporary password issued",
+      COMPLETED: "Completed"
+    };
+    $("#request-student-name").textContent = studentName;
+    $("#request-status-admin").textContent = request ? requestLabels[request.status] : "No request";
+    $("#generate-password").disabled = !request || request.status !== "PENDING";
+    $("#reject-request").disabled = !request || request.status !== "PENDING";
+    const temp = $("#temporary-password");
+    temp.hidden = !state.temporaryPassword;
+    temp.textContent = state.temporaryPassword || "";
+    const studentTemp = $("#student-temporary-password");
+    studentTemp.hidden = !state.temporaryPassword;
+    studentTemp.textContent = state.temporaryPassword ? `Temporary password: ${state.temporaryPassword}` : "";
+    $("#request-status").textContent = request
+      ? request.status === "PENDING" ? "Pending administrator review" : request.status === "REJECTED" ? "Request rejected by administrator" : "Temporary password ready — change it in Settings"
+      : "No active request";
+    $("#request-status").className = "status" + (request?.status === "REJECTED" ? " bad" : request?.status === "TEMP_PASSWORD_ISSUED" ? " ok" : "");
+    $("#forced-reset").classList.toggle("show", state.mustChange);
+  }
+
+  function renderPortal() {
+    const activeAccounts = state.accounts.filter((account) => account.active);
+    const pendingRequests = state.request && !["REJECTED", "COMPLETED"].includes(state.request.status) ? 1 : 0;
+    $("#portal-admin-count").textContent = activeAccounts.filter((account) => account.role === "ADMIN").length;
+    $("#portal-faculty-count").textContent = activeAccounts.filter((account) => account.role === "FACULTY").length;
+    $("#portal-student-count").textContent = activeAccounts.filter((account) => account.role === "STUDENT").length;
+    $("#portal-pending-count").textContent = pendingRequests;
+    $("#portal-pending-summary").textContent = `${pendingRequests} pending`;
+    $("#portal-account-summary").textContent = `${activeAccounts.length} active accounts`;
+  }
+
+  function render() {
+    renderAccounts();
+    renderRequest();
+    renderPortal();
+  }
+
+  $$(".role-button").forEach((button) => button.addEventListener("click", () => setRole(button.id.replace("role-", "").toUpperCase())));
+  $$(".tab[data-tab]").forEach((button) => button.addEventListener("click", () => setTab(button.dataset.tab)));
+  $$("[data-open-tab]").forEach((button) => button.addEventListener("click", () => setTab(button.dataset.openTab)));
+
+  $("#create-account").addEventListener("click", () => {
+    $("#account-form").hidden = false;
+    $("#new-username").focus();
+  });
+  $("#cancel-account").addEventListener("click", () => {
+    $("#account-form").hidden = true;
+    $("#account-form").reset();
+  });
+  $("#account-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const username = $("#new-username").value.trim();
+    if (state.accounts.some((account) => account.username.toLowerCase() === username.toLowerCase())) {
+      toast("Username already exists");
+      return;
+    }
+    state.accounts.push({
+      username,
+      name: $("#new-display-name").value.trim(),
+      role: $("#new-role").value,
+      active: true
+    });
+    $("#account-form").reset();
+    $("#account-form").hidden = true;
+    render();
+    toast(`Created ${username}`);
+    record("create-account", username);
+  });
+
+  $("#request-reset").addEventListener("click", () => {
+    state.request = { name: "Riya Sharma", status: "PENDING" };
+    state.temporaryPassword = null;
+    state.mustChange = false;
+    render();
+    toast("Password reset requested");
+    record("request-reset", "Riya Sharma");
+  });
+
+  $("#generate-password").addEventListener("click", () => {
+    if (!state.request || state.request.status !== "PENDING") return;
+    state.temporaryPassword = `TEMP-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    state.request.status = "TEMP_PASSWORD_ISSUED";
+    state.mustChange = true;
+    render();
+    toast("Temporary password generated");
+    record("generate-temporary-password", state.request.name);
+  });
+
+  $("#reject-request").addEventListener("click", () => {
+    if (!state.request || state.request.status !== "PENDING") return;
+    state.request.status = "REJECTED";
+    state.temporaryPassword = null;
+    state.mustChange = false;
+    render();
+    toast("Request rejected");
+    record("reject-password-request", state.request.name);
+  });
+
+  $("#password-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    const current = $("#current-password").value;
+    const next = $("#new-password").value;
+    const confirm = $("#confirm-password").value;
+    const status = $("#password-status");
+    if (!current) { status.textContent = "Current password is required"; status.className = "status bad"; return; }
+    if (next.length < 6) { status.textContent = "New password must be at least 6 characters"; status.className = "status bad"; return; }
+    if (next !== confirm) { status.textContent = "New passwords do not match"; status.className = "status bad"; return; }
+    state.mustChange = false;
+    state.temporaryPassword = null;
+    if (state.request?.status === "TEMP_PASSWORD_ISSUED") state.request.status = "COMPLETED";
+    $("#password-form").reset();
+    status.textContent = "Password updated";
+    status.className = "status ok";
+    render();
+    toast("Password updated");
+    record("change-password", state.role);
+  });
+
+  $$("[data-choice]").forEach((button) => button.addEventListener("click", () => {
+    toast(button.dataset.choice === "approve-account-layout" ? "Layout approved" : "Changes requested");
+  }));
+
+  render();
+  setRole("ADMIN");
+})();
+</script>
+</body>
+</html>

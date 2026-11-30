@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D RBAC Permission Lattice</title>
+  <style>
+    :root {
+      --background: #070b10;
+      --surface: #0d141b;
+      --surface-strong: #111a23;
+      --foreground: #c9d1d9;
+      --muted: #7d8590;
+      --border: #26313d;
+      --green: #3fb950;
+      --amber: #d29922;
+      --red: #f85149;
+      --sky: #58a6ff;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      color: var(--foreground);
+      background:
+        radial-gradient(circle at 18% 0%, rgba(63, 185, 80, 0.08), transparent 38%),
+        radial-gradient(circle at 82% 100%, rgba(88, 166, 255, 0.06), transparent 40%),
+        var(--background);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.16;
+      background-image:
+        linear-gradient(rgba(88, 166, 255, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(88, 166, 255, 0.08) 1px, transparent 1px);
+      background-size: 32px 32px;
+      mask-image: linear-gradient(to bottom, black, transparent 82%);
+    }
+
+    button { font: inherit; }
+
+    .shell {
+      position: relative;
+      width: min(1540px, 100%);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(13, 20, 27, 0.82);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(63, 185, 80, 0.34);
+      border-radius: 9px;
+      color: var(--green);
+      background: rgba(63, 185, 80, 0.1);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 800;
+      box-shadow: 0 0 24px rgba(63, 185, 80, 0.08);
+    }
+
+    h1 { margin: 0; font-size: 16px; letter-spacing: -0.01em; }
+    .subtitle { margin-top: 3px; color: var(--muted); font-size: 12px; }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px rgba(63, 185, 80, 0.7);
+    }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 16px;
+      min-height: 0;
+      align-items: start;
+    }
+
+    .stage,
+    aside {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(13, 20, 27, 0.76);
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.22);
+    }
+
+    .stage {
+      position: relative;
+      height: calc(100vh - 118px);
+      min-height: 650px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 44%, rgba(63, 185, 80, 0.055), transparent 44%),
+        rgba(7, 11, 16, 0.58);
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    canvas:active { cursor: grabbing; }
+
+    .stage-top,
+    .stage-help {
+      position: absolute;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .stage-top {
+      top: 16px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .stage-title {
+      color: var(--muted);
+      font: 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.08em;
+    }
+
+    .stage-help {
+      left: 18px;
+      bottom: 14px;
+      color: var(--muted);
+      font: 10px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .motion-button {
+      pointer-events: auto;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 10px;
+      color: var(--foreground);
+      background: rgba(17, 26, 35, 0.84);
+      cursor: pointer;
+      font: 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .motion-button:hover { border-color: rgba(88, 166, 255, 0.5); }
+    .motion-button:focus-visible,
+    .role-button:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+
+    aside {
+      padding: 18px;
+      overflow: auto;
+    }
+
+    aside h2 {
+      margin: 0;
+      font-size: 15px;
+    }
+
+    .panel-copy {
+      margin: 6px 0 16px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    .section-label {
+      margin: 18px 0 9px;
+      color: var(--muted);
+      font: 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+      letter-spacing: 0.07em;
+    }
+
+    .roles { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+
+    .role-button {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 9px;
+      color: var(--muted);
+      background: rgba(17, 26, 35, 0.7);
+      cursor: pointer;
+      font: 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: left;
+    }
+
+    .role-button:hover { color: var(--foreground); border-color: #3b4856; }
+    .role-button[aria-pressed="true"] { color: var(--foreground); border-color: rgba(88, 166, 255, 0.55); background: rgba(88, 166, 255, 0.09); }
+
+    .legend { display: grid; gap: 8px; }
+    .legend-row { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; }
+    .legend-mark { width: 11px; height: 11px; border-radius: 50%; flex: 0 0 auto; }
+    .legend-mark.allowed { background: var(--green); box-shadow: 0 0 10px rgba(63, 185, 80, 0.5); }
+    .legend-mark.denied { border: 1px solid rgba(248, 81, 73, 0.7); }
+    .legend-mark.allow-pulse { background: var(--green); }
+    .legend-mark.deny-pulse { background: var(--red); }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .stat {
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: rgba(17, 26, 35, 0.58);
+    }
+
+    .stat-value { font: 700 20px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .stat-name { margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .green { color: var(--green); }
+    .red { color: var(--red); }
+    .amber { color: var(--amber); }
+    .sky { color: var(--sky); }
+
+    .axis-key { display: grid; gap: 6px; }
+    .axis-row {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 8px;
+      padding: 7px 8px;
+      border: 1px solid rgba(38, 49, 61, 0.72);
+      border-radius: 7px;
+      color: var(--muted);
+      background: rgba(17, 26, 35, 0.48);
+      font-size: 10px;
+      line-height: 1.4;
+    }
+    .axis-name { color: var(--sky); font: 9px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .events {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 7px;
+    }
+
+    .event {
+      display: grid;
+      grid-template-columns: 7px 1fr;
+      gap: 8px;
+      padding-bottom: 7px;
+      border-bottom: 1px solid rgba(38, 49, 61, 0.65);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    .event:last-child { border-bottom: 0; }
+    .event-mark { width: 7px; height: 7px; margin-top: 4px; border-radius: 50%; }
+    .event-main { color: var(--foreground); }
+    .event-meta { margin-top: 2px; color: var(--muted); font: 9px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .privacy {
+      margin-top: 16px;
+      padding-top: 13px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.5;
+    }
+
+    #tooltip {
+      position: absolute;
+      z-index: 3;
+      max-width: 260px;
+      padding: 8px 10px;
+      border: 1px solid #3b4856;
+      border-radius: 7px;
+      color: var(--foreground);
+      background: rgba(7, 11, 16, 0.94);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      font: 10px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .policy-access {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: rgba(13, 20, 27, 0.76);
+    }
+
+    .policy-access summary {
+      padding: 14px 16px;
+      color: var(--foreground);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    .policy-access summary:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+
+    .policy-table-wrap {
+      max-height: 480px;
+      overflow: auto;
+      border-top: 1px solid var(--border);
+    }
+
+    .policy-table {
+      width: 100%;
+      border-collapse: collapse;
+      font: 11px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .policy-table caption {
+      padding: 12px 16px;
+      color: var(--muted);
+      text-align: left;
+    }
+
+    .policy-table th,
+    .policy-table td {
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(38, 49, 61, 0.65);
+      text-align: left;
+    }
+
+    .policy-table th {
+      position: sticky;
+      top: 0;
+      color: var(--sky);
+      background: #0d141b;
+    }
+
+    .policy-table .allow { color: var(--green); }
+    .policy-table .deny { color: var(--red); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    body.embed { overflow: hidden; }
+    body.embed .shell { min-height: 100vh; padding: 0; }
+    body.embed .shell > header,
+    body.embed aside,
+    body.embed .policy-access { display: none; }
+    body.embed main { grid-template-columns: 1fr; }
+    body.embed .stage { height: 560px; min-height: 560px; border: 0; border-radius: 0; }
+
+    @media (max-width: 980px) {
+      main { grid-template-columns: 1fr; }
+      .stage { height: 560px; min-height: 560px; }
+      aside { max-height: none; }
+    }
+
+    @media (max-width: 600px) {
+      .shell { padding: 10px; }
+      header { align-items: flex-start; }
+      .status { display: none; }
+      .stage { height: 480px; min-height: 480px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">RB</div>
+        <div>
+          <h1>3D RBAC Permission Lattice</h1>
+          <div class="subtitle">Roles, resources, actions, and live authorization decisions</div>
+        </div>
+      </div>
+      <div class="status" role="status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="status">Connecting to policy service…</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="stage" aria-label="3D permission lattice">
+        <canvas id="graph" role="img" aria-label="Interactive three-dimensional RBAC permission lattice"></canvas>
+        <div class="stage-top">
+          <span class="stage-title" id="stage-title">Loading permission lattice…</span>
+          <button class="motion-button" id="motion" type="button">Pause motion</button>
+        </div>
+        <div class="stage-help">Drag to orbit · wheel to zoom · hover a cell for its policy decision</div>
+        <div id="tooltip" hidden></div>
+      </section>
+
+      <aside>
+        <h2>Permission lens</h2>
+        <p class="panel-copy">Isolate one role, then watch recent server decisions travel through its allowed and denied paths.</p>
+
+        <div class="section-label">Filter role</div>
+        <div class="roles" id="roles">
+          <button class="role-button" type="button" data-role="ALL" aria-pressed="true">All roles</button>
+        </div>
+
+        <div class="section-label">Legend</div>
+        <div class="legend">
+          <div class="legend-row"><span class="legend-mark allowed"></span>Explicitly allowed</div>
+          <div class="legend-row"><span class="legend-mark denied"></span>Default-denied cell</div>
+          <div class="legend-row"><span class="legend-mark allow-pulse"></span>Recent ALLOW decision</div>
+          <div class="legend-row"><span class="legend-mark deny-pulse"></span>Recent DENY decision</div>
+        </div>
+
+        <div class="section-label">Lattice axes</div>
+        <div class="axis-key">
+          <div class="axis-row"><span class="axis-name">Role</span><span id="axis-roles">Loading roles…</span></div>
+          <div class="axis-row"><span class="axis-name">Resource</span><span id="axis-resources">Loading resources…</span></div>
+          <div class="axis-row"><span class="axis-name">Action</span><span id="axis-actions">View · Add · Edit · Delete</span></div>
+        </div>
+
+        <div class="section-label">Live state</div>
+        <div class="stats">
+          <div class="stat"><div class="stat-value green" id="allowed-count">—</div><div class="stat-name">Allowed cells</div></div>
+          <div class="stat"><div class="stat-value red" id="denied-count">—</div><div class="stat-name">Denied cells</div></div>
+          <div class="stat"><div class="stat-value green" id="allow-count">—</div><div class="stat-name">Recent allows</div></div>
+          <div class="stat"><div class="stat-value red" id="deny-count">—</div><div class="stat-name">Recent denies</div></div>
+        </div>
+
+        <div class="section-label">Recent decisions</div>
+        <ol class="events" id="events"></ol>
+
+        <div class="privacy">Local-only view · reads policy and safe audit fields from SQLite · never exposes passwords or record contents.</div>
+      </aside>
+    </main>
+
+    <section class="policy-access" aria-labelledby="policy-table-title">
+      <details>
+        <summary id="policy-table-title">Keyboard-readable policy table</summary>
+        <div class="policy-table-wrap">
+          <table class="policy-table" id="policy-table">
+            <caption>Every role, resource, and action decision in the canonical RBAC policy.</caption>
+            <thead>
+              <tr>
+                <th scope="col">Role</th>
+                <th scope="col">Resource</th>
+                <th scope="col">Action</th>
+                <th scope="col">Decision</th>
+              </tr>
+            </thead>
+            <tbody id="policy-table-body"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+  </div>
+
+  <script>
+    if (new URLSearchParams(window.location.search).get("embed") === "1") {
+      document.body.classList.add("embed");
+    }
+
+    const canvas = document.getElementById("graph");
+    const context = canvas.getContext("2d");
+    const tooltip = document.getElementById("tooltip");
+    const status = document.getElementById("status");
+    const motionButton = document.getElementById("motion");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    const colors = {
+      ADMIN: "#f85149",
+      FACULTY: "#d29922",
+      STUDENT: "#3fb950",
+      allowed: "#3fb950",
+      denied: "#f85149",
+      allow: "#3fb950",
+      deny: "#f85149",
+      foreground: "#c9d1d9",
+      muted: "#7d8590",
+      sky: "#58a6ff",
+    };
+
+    const state = {
+      data: null,
+      selectedRole: "ALL",
+      yaw: -0.46,
+      pitch: 0.24,
+      zoom: 1,
+      motion: !reduceMotion,
+      dragging: false,
+      pointerX: 0,
+      pointerY: 0,
+      hitboxes: [],
+      lastFrame: performance.now(),
+    };
+
+    function resize() {
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      canvas.width = Math.max(1, Math.floor(width * ratio));
+      canvas.height = Math.max(1, Math.floor(height * ratio));
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    }
+
+    function rotate(point) {
+      const cosYaw = Math.cos(state.yaw);
+      const sinYaw = Math.sin(state.yaw);
+      const x1 = point.x * cosYaw - point.z * sinYaw;
+      const z1 = point.x * sinYaw + point.z * cosYaw;
+      const cosPitch = Math.cos(state.pitch);
+      const sinPitch = Math.sin(state.pitch);
+      const y = point.y * cosPitch - z1 * sinPitch;
+      const z = point.y * sinPitch + z1 * cosPitch;
+      return { x: x1, y, z };
+    }
+
+    function project(point) {
+      const rotated = rotate(point);
+      const width = canvas.clientWidth;
+      const height = canvas.clientHeight;
+      const unit = Math.min(width, height) * 0.05 * state.zoom;
+      const perspective = 18 / Math.max(8, 18 - rotated.z);
+      return {
+        x: width * 0.5 + rotated.x * unit * perspective,
+        y: height * 0.43 - rotated.y * unit * perspective,
+        depth: rotated.z,
+      };
+    }
+
+    function cellPoint(cell) {
+      const data = state.data;
+      const roleIndex = data.roles.indexOf(cell.role);
+      const resourceIndex = data.resources.indexOf(cell.resource);
+      const actionIndex = data.actions.indexOf(cell.action);
+      return {
+        x: (roleIndex - (data.roles.length - 1) / 2) * 3.9,
+        y: (resourceIndex - (data.resources.length - 1) / 2) * 2.85,
+        z: (actionIndex - (data.actions.length - 1) / 2) * 2.85,
+      };
+    }
+
+    function rolePoint(cell) {
+      const point = cellPoint(cell);
+      return { ...point, x: -5.9 };
+    }
+
+    function resourcePoint(cell) {
+      const point = cellPoint(cell);
+      return { ...point, y: -5.9 };
+    }
+
+    function actionPoint(cell) {
+      const point = cellPoint(cell);
+      return { ...point, z: -5.9 };
+    }
+
+    function isVisible(cell) {
+      return state.selectedRole === "ALL" || cell.role === state.selectedRole;
+    }
+
+    function line(from, to, color, alpha, width = 1) {
+      const start = project(from);
+      const end = project(to);
+      context.save();
+      context.globalAlpha = alpha;
+      context.strokeStyle = color;
+      context.lineWidth = width;
+      context.beginPath();
+      context.moveTo(start.x, start.y);
+      context.lineTo(end.x, end.y);
+      context.stroke();
+      context.restore();
+    }
+
+    function circle(point, radius, fill, stroke, alpha = 1, lineWidth = 1) {
+      const screen = project(point);
+      context.save();
+      context.globalAlpha = alpha;
+      context.beginPath();
+      context.arc(screen.x, screen.y, radius, 0, Math.PI * 2);
+      if (fill) {
+        context.fillStyle = fill;
+        context.fill();
+      }
+      if (stroke) {
+        context.strokeStyle = stroke;
+        context.lineWidth = lineWidth;
+        context.stroke();
+      }
+      context.restore();
+      return screen;
+    }
+
+    function label(text, point, color = colors.muted) {
+      const screen = project(point);
+      const x = Math.max(58, Math.min(canvas.clientWidth - 58, screen.x));
+      const y = Math.max(28, Math.min(canvas.clientHeight - 28, screen.y));
+      context.save();
+      context.font = "9px ui-monospace, SFMono-Regular, Menlo, monospace";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      const width = context.measureText(text).width + 12;
+      context.fillStyle = "rgba(7, 11, 16, 0.86)";
+      context.strokeStyle = "rgba(38, 49, 61, 0.9)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.roundRect(x - width / 2, y - 9, width, 18, 5);
+      context.fill();
+      context.stroke();
+      context.fillStyle = color;
+      context.fillText(text, x, y);
+      context.restore();
+    }
+
+    function polylinePoint(points, progress) {
+      const lengths = [];
+      let total = 0;
+      for (let index = 1; index < points.length; index += 1) {
+        const dx = points[index].x - points[index - 1].x;
+        const dy = points[index].y - points[index - 1].y;
+        const dz = points[index].z - points[index - 1].z;
+        const length = Math.hypot(dx, dy, dz);
+        lengths.push(length);
+        total += length;
+      }
+
+      let remaining = Math.max(0, Math.min(1, progress)) * total;
+      for (let index = 0; index < lengths.length; index += 1) {
+        if (remaining <= lengths[index]) {
+          const ratio = lengths[index] === 0 ? 0 : remaining / lengths[index];
+          const start = points[index];
+          const end = points[index + 1];
+          return {
+            x: start.x + (end.x - start.x) * ratio,
+            y: start.y + (end.y - start.y) * ratio,
+            z: start.z + (end.z - start.z) * ratio,
+          };
+        }
+        remaining -= lengths[index];
+      }
+      return points[points.length - 1];
+    }
+
+    function drawPulses(time) {
+      if (!state.data) return;
+      const entries = state.data.audit.slice(0, 28);
+      entries.forEach((entry, index) => {
+        if (!entry.role || !state.data.roles.includes(entry.role)) return;
+        if (!state.data.actions.includes(entry.action) || !state.data.resources.includes(entry.resource)) return;
+        const cell = state.data.cells.find((candidate) =>
+          candidate.role === entry.role && candidate.action === entry.action && candidate.resource === entry.resource,
+        );
+        if (!cell) return;
+        const phase = state.motion
+          ? (time / 4200 + index * 0.173) % 1
+          : (index / entries.length);
+        const point = polylinePoint([rolePoint(cell), cellPoint(cell), actionPoint(cell)], phase);
+        const color = entry.verdict === "ALLOW" ? colors.allow : colors.deny;
+        circle(point, 3.4, color, color, 0.92, 1.5);
+      });
+    }
+
+    function drawLabels() {
+      const data = state.data;
+      data.roles.forEach((role, index) => {
+        const x = (index - (data.roles.length - 1) / 2) * 3.9;
+        label(`ROLE ${role}`, { x, y: 5.8, z: 5.8 }, colors[role]);
+      });
+    }
+
+    function draw(time) {
+      const delta = Math.min(48, time - state.lastFrame);
+      state.lastFrame = time;
+      if (state.motion && !state.dragging) state.yaw += delta * 0.00016;
+
+      context.clearRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+      if (!state.data) {
+        requestAnimationFrame(draw);
+        return;
+      }
+
+      const cells = state.data.cells;
+      state.hitboxes = [];
+
+      cells.filter((cell) => cell.allowed).forEach((cell) => {
+        const visible = isVisible(cell);
+        const alpha = visible ? 0.2 : 0.025;
+        line(rolePoint(cell), cellPoint(cell), colors[cell.role], alpha, 1.15);
+        line(resourcePoint(cell), cellPoint(cell), colors.allowed, alpha * 0.75, 0.9);
+        line(actionPoint(cell), cellPoint(cell), colors.allowed, alpha * 0.75, 0.9);
+      });
+
+      drawPulses(time);
+      drawLabels();
+
+      cells
+        .map((cell) => ({ cell, screen: project(cellPoint(cell)), depth: project(cellPoint(cell)).depth }))
+        .sort((left, right) => left.depth - right.depth)
+        .forEach(({ cell, screen }) => {
+          const visible = isVisible(cell);
+          const alpha = visible ? 1 : 0.14;
+          if (cell.allowed) {
+            context.save();
+            context.globalAlpha = alpha;
+            context.beginPath();
+            context.arc(screen.x, screen.y, 6.5, 0, Math.PI * 2);
+            context.fillStyle = "rgba(63, 185, 80, 0.22)";
+            context.fill();
+            context.strokeStyle = colors.allowed;
+            context.lineWidth = 1.5;
+            context.stroke();
+            context.beginPath();
+            context.arc(screen.x, screen.y, 2.4, 0, Math.PI * 2);
+            context.fillStyle = colors.allowed;
+            context.fill();
+            context.restore();
+          } else {
+            context.save();
+            context.globalAlpha = alpha * 0.55;
+            context.beginPath();
+            context.arc(screen.x, screen.y, 4.5, 0, Math.PI * 2);
+            context.strokeStyle = colors.denied;
+            context.lineWidth = 1;
+            context.stroke();
+            context.restore();
+          }
+          state.hitboxes.push({ ...screen, radius: 10, cell });
+        });
+
+      requestAnimationFrame(draw);
+    }
+
+    function updateStats(data) {
+      document.getElementById("allowed-count").textContent = data.totals.allowed;
+      document.getElementById("denied-count").textContent = data.totals.denied;
+      document.getElementById("allow-count").textContent = data.totals.allowDecisions;
+      document.getElementById("deny-count").textContent = data.totals.denyDecisions;
+      document.getElementById("stage-title").textContent = `${data.cells.length} permission cells · ${data.totals.allowed} allowed · ${data.totals.denied} default-denied`;
+    }
+
+    function updateRoleControls(data) {
+      const container = document.getElementById("roles");
+      if (container.querySelector("button[data-role='ADMIN']")) return;
+      data.roles.forEach((role) => {
+        const button = document.createElement("button");
+        button.className = "role-button";
+        button.type = "button";
+        button.dataset.role = role;
+        button.setAttribute("aria-pressed", "false");
+        button.textContent = data.labels.roles[role] ?? role;
+        container.append(button);
+      });
+    }
+
+    function updateAxes(data) {
+      document.getElementById("axis-roles").textContent = data.roles.map((role) => data.labels.roles[role] ?? role).join(" · ");
+      document.getElementById("axis-resources").textContent = data.resources.map((resource) => data.labels.resources[resource] ?? resource).join(" · ");
+      document.getElementById("axis-actions").textContent = data.actions.map((action) => data.labels.actions[action] ?? action).join(" · ");
+    }
+
+    function updatePolicyTable(data) {
+      const body = document.getElementById("policy-table-body");
+      const fragment = document.createDocumentFragment();
+      data.cells.forEach((cell) => {
+        const row = document.createElement("tr");
+        [cell.role, cell.resource, cell.action].forEach((value) => {
+          const cellNode = document.createElement("td");
+          cellNode.textContent = value;
+          row.append(cellNode);
+        });
+        const decision = document.createElement("td");
+        decision.className = cell.allowed ? "allow" : "deny";
+        decision.textContent = cell.allowed ? "ALLOW" : "DENY (default)";
+        row.append(decision);
+        fragment.append(row);
+      });
+      body.replaceChildren(fragment);
+    }
+
+    function setStatus(message) {
+      if (status.textContent !== message) status.textContent = message;
+    }
+
+    function updateEvents(entries) {
+      const list = document.getElementById("events");
+      list.replaceChildren();
+      entries.slice(0, 10).forEach((entry) => {
+        const item = document.createElement("li");
+        item.className = "event";
+        const mark = document.createElement("span");
+        mark.className = "event-mark";
+        mark.style.background = entry.verdict === "ALLOW" ? colors.allow : colors.deny;
+        const body = document.createElement("div");
+        const main = document.createElement("div");
+        main.className = "event-main";
+        main.textContent = `${entry.username} · ${entry.action} ${entry.resource}`;
+        const meta = document.createElement("div");
+        meta.className = "event-meta";
+        meta.textContent = `${entry.role ?? "UNKNOWN"} · ${entry.verdict} · ${new Date(entry.timestamp).toLocaleTimeString()}`;
+        body.append(main, meta);
+        item.append(mark, body);
+        list.append(item);
+      });
+    }
+
+    async function refresh() {
+      try {
+        const response = await fetch("/api/graph", { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = await response.json();
+        state.data = data;
+        updateStats(data);
+        updateRoleControls(data);
+        updateAxes(data);
+        updatePolicyTable(data);
+        updateEvents(data.audit);
+        setStatus(`Live policy · ${data.totals.allowed} allowed · ${data.totals.denied} default-denied`);
+      } catch (error) {
+        setStatus(`Policy data unavailable · ${error.message}`);
+      }
+    }
+
+    document.getElementById("roles").addEventListener("click", (event) => {
+      const button = event.target.closest("button[data-role]");
+      if (!button) return;
+      state.selectedRole = button.dataset.role;
+      document.querySelectorAll("button[data-role]").forEach((candidate) => {
+        candidate.setAttribute("aria-pressed", String(candidate === button));
+      });
+    });
+
+    motionButton.addEventListener("click", () => {
+      state.motion = !state.motion;
+      motionButton.textContent = state.motion ? "Pause motion" : "Resume motion";
+    });
+
+    canvas.addEventListener("pointerdown", (event) => {
+      state.dragging = true;
+      state.pointerX = event.clientX;
+      state.pointerY = event.clientY;
+      canvas.setPointerCapture(event.pointerId);
+      tooltip.hidden = true;
+    });
+
+    canvas.addEventListener("pointermove", (event) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      if (state.dragging) {
+        state.yaw += (event.clientX - state.pointerX) * 0.008;
+        state.pitch = Math.max(-1.2, Math.min(1.2, state.pitch + (event.clientY - state.pointerY) * 0.006));
+        state.pointerX = event.clientX;
+        state.pointerY = event.clientY;
+        return;
+      }
+
+      const hit = state.hitboxes.find((box) => Math.hypot(box.x - x, box.y - y) <= box.radius);
+      if (!hit) {
+        tooltip.hidden = true;
+        return;
+      }
+      tooltip.textContent = `${hit.cell.role} · ${hit.cell.action} ${hit.cell.resource} · ${hit.cell.allowed ? "ALLOW" : "DENY (default)"}`;
+      tooltip.style.left = `${Math.min(x + 12, canvas.clientWidth - 270)}px`;
+      tooltip.style.top = `${Math.max(10, y - 48)}px`;
+      tooltip.hidden = false;
+    });
+
+    canvas.addEventListener("pointerup", (event) => {
+      state.dragging = false;
+      canvas.releasePointerCapture(event.pointerId);
+    });
+
+    canvas.addEventListener("pointerleave", () => {
+      state.dragging = false;
+      tooltip.hidden = true;
+    });
+
+    canvas.addEventListener("wheel", (event) => {
+      event.preventDefault();
+      state.zoom = Math.max(0.65, Math.min(1.65, state.zoom - event.deltaY * 0.001));
+    }, { passive: false });
+
+    window.addEventListener("resize", resize);
+    resize();
+    refresh();
+    setInterval(refresh, 5000);
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>

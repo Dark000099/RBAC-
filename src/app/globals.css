@@ -1,0 +1,112 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Dark security console palette — applied by default. */
+:root,
+.dark {
+  --radius: 0.5rem;
+  /* Deep console backgrounds */
+  --background: #070b10;
+  --foreground: #c9d1d9;
+  --card: #0d141b;
+  --card-foreground: #c9d1d9;
+  --popover: #11181f;
+  --popover-foreground: #c9d1d9;
+  /* Terminal green primary */
+  --primary: #3fb950;
+  --primary-foreground: #070b10;
+  --secondary: #161e26;
+  --secondary-foreground: #c9d1d9;
+  --muted: #11171e;
+  --muted-foreground: #7d8590;
+  /* Amber accent */
+  --accent: #d29922;
+  --accent-foreground: #070b10;
+  --destructive: #f85149;
+  --border: #1f2630;
+  --input: #1a2230;
+  --ring: #3fb950;
+  --chart-1: #3fb950;
+  --chart-2: #d29922;
+  --chart-3: #58a6ff;
+  --chart-4: #f85149;
+  --chart-5: #a371f7;
+  --sidebar: #0d141b;
+  --sidebar-foreground: #c9d1d9;
+  --sidebar-primary: #3fb950;
+  --sidebar-primary-foreground: #070b10;
+  --sidebar-accent: #161e26;
+  --sidebar-accent-foreground: #c9d1d9;
+  --sidebar-border: #1f2630;
+  --sidebar-ring: #3fb950;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(circle at 20% 0%, rgba(63, 185, 80, 0.06) 0%, transparent 40%),
+      radial-gradient(circle at 80% 100%, rgba(210, 153, 34, 0.05) 0%, transparent 40%);
+    background-attachment: fixed;
+  }
+  /* Monospaced numerals for the security console feel */
+  .font-mono-num {
+    font-variant-numeric: tabular-nums;
+    font-family: var(--font-geist-mono), ui-monospace, monospace;
+  }
+}
+
+/* Custom scrollbar — thin, console-style */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #0d141b; }
+::-webkit-scrollbar-thumb { background: #1f2630; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #2d3744; }
+
+/* Glow utility for ALLOW indicators */
+.glow-green { box-shadow: 0 0 0 1px rgba(63, 185, 80, 0.3), 0 0 12px rgba(63, 185, 80, 0.15); }
+.glow-red   { box-shadow: 0 0 0 1px rgba(248, 81, 73, 0.3), 0 0 12px rgba(248, 81, 73, 0.12); }

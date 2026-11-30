@@ -1,0 +1,110 @@
+<h2>RBAC account and password workflow</h2>
+<p class="subtitle">Proposed desktop layout using the existing dark security-console style</p>
+
+<div class="mockup">
+  <div class="mockup-header">Admin · Alice Administrator</div>
+  <div class="mockup-body">
+    <div class="mock-nav">Students&nbsp;&nbsp; Courses&nbsp;&nbsp; Permissions&nbsp;&nbsp; Audit Log&nbsp;&nbsp; <strong>Admin Accounts</strong>&nbsp;&nbsp; <strong>Password Requests</strong>&nbsp;&nbsp; Settings</div>
+
+    <div class="split">
+      <div class="mockup">
+        <div class="mockup-header">Admin Accounts</div>
+        <div class="mockup-body">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px">
+            <strong>Manage user accounts</strong>
+            <button class="mock-button">Create account</button>
+          </div>
+          <div style="display:grid;gap:8px">
+            <div class="mock-sidebar" style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:center">
+              <span><strong>admin</strong><br><small>Alice Administrator</small></span>
+              <span>Admin · Active</span>
+              <button class="mock-button">Manage</button>
+            </div>
+            <div class="mock-sidebar" style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:center">
+              <span><strong>admin2</strong><br><small>Second Administrator</small></span>
+              <span>Admin · Active</span>
+              <button class="mock-button">Manage</button>
+            </div>
+            <div class="mock-sidebar" style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:center">
+              <span><strong>faculty</strong><br><small>Prof. Tanvir Kumar</small></span>
+              <span>Faculty · Active</span>
+              <button class="mock-button">Manage</button>
+            </div>
+            <div class="mock-sidebar" style="display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:center">
+              <span><strong>student</strong><br><small>Riya Sharma</small></span>
+              <span>Student · Active</span>
+              <button class="mock-button">Manage</button>
+            </div>
+          </div>
+          <p style="margin-top:14px;color:#9fb0bf;font-size:13px">Only Admin and Faculty can be created by an administrator. Deactivate instead of deleting audit history.</p>
+        </div>
+      </div>
+
+      <div class="mockup">
+        <div class="mockup-header">Password Requests</div>
+        <div class="mockup-body">
+          <div class="mock-sidebar" style="display:grid;gap:12px">
+            <div style="display:flex;justify-content:space-between;gap:12px">
+              <span><strong>Riya Sharma</strong><br><small>Student · requested today</small></span>
+              <span style="color:#f3b84b">Pending</span>
+            </div>
+            <p style="margin:0;color:#9fb0bf;font-size:13px">Generate a one-time temporary password. It appears in the student’s Settings and must be changed before normal app access.</p>
+            <div style="display:flex;gap:8px">
+              <button class="mock-button">Generate temporary password</button>
+              <button class="mock-button">Reject request</button>
+            </div>
+          </div>
+          <div class="mock-sidebar" style="margin-top:12px;display:grid;gap:8px">
+            <strong>Recent history</strong>
+            <small style="color:#9fb0bf">Completed and rejected requests remain visible for accountability.</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="mockup" style="margin-top:16px">
+      <div class="mockup-header">Student · Settings</div>
+      <div class="mockup-body">
+        <div class="split">
+          <div>
+            <strong>Password request</strong>
+            <p style="color:#9fb0bf;font-size:13px">Request a password reset from an administrator. No student can create another account.</p>
+            <button class="mock-button">Request password reset</button>
+          </div>
+          <div>
+            <strong>Change password</strong>
+            <input class="mock-input" placeholder="Current password" style="display:block;margin:8px 0">
+            <input class="mock-input" placeholder="New password" style="display:block;margin:8px 0">
+            <button class="mock-button">Update password</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="options" style="margin-top:18px">
+      <div class="option" data-choice="approve-account-layout" onclick="toggleSelect(this)">
+        <div class="letter">✓</div>
+        <div class="content">
+          <h3>Approve this layout</h3>
+          <p>Admin Accounts and Password Requests are separate tabs. Settings is available to every role.</p>
+        </div>
+      </div>
+      <div class="option" data-choice="revise-account-layout" onclick="toggleSelect(this)">
+        <div class="letter">↺</div>
+        <div class="content">
+          <h3>Request changes</h3>
+          <p>Keep the same workflow but adjust the tab or panel arrangement.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <div class="label">Confirmed behavior</div>
+  <div class="pros-cons">
+    <div class="pros"><h4>Administrators</h4><ul><li>admin / admin123</li><li>admin2 / admin321</li><li>Full records, account, request, and settings access</li></ul></div>
+    <div class="pros"><h4>Faculty</h4><ul><li>faculty / faculty123</li><li>View, Add, Edit students and courses</li><li>No Delete or account management</li></ul></div>
+    <div class="pros"><h4>Students</h4><ul><li>student / student123</li><li>View records and manage own password</li><li>Reset requests go only to administrators</li></ul></div>
+  </div>
+</div>

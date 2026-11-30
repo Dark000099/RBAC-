@@ -1,0 +1,141 @@
+// RBAC Simulator — Prisma schema
+// Activity 4: Role-Based Access Control (Cryptography & Network Security PBL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                     String            @id @default(cuid())
+  username               String            @unique
+  passwordHash           String
+  role                   Role              @default(STUDENT)
+  name                   String
+  status                 AccountStatus     @default(ACTIVE)
+  mustChangePassword     Boolean           @default(false)
+  createdAt              DateTime          @default(now())
+  auditLogs              AuditLog[]
+  passwordRequests       PasswordRequest[] @relation("PasswordRequestTarget")
+  resolvedPasswordRequests PasswordRequest[] @relation("PasswordRequestResolver")
+}
+
+model Student {
+  id        String   @id @default(cuid())
+  rollNo    String   @unique
+  name      String
+  course    String
+  year      Int
+  grade     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Course {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  title     String
+  instructor String
+  credits   Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PasswordRequest {
+  id                     String                @id @default(cuid())
+  userId                 String
+  source                 PasswordRequestSource
+  status                 PasswordRequestStatus @default(PENDING)
+  activeKey              String?               @unique
+  temporaryPasswordHash  String?
+  temporaryPasswordCiphertext String?
+  temporaryPasswordExpiresAt DateTime?
+  requestedAt            DateTime              @default(now())
+  resolvedAt             DateTime?
+  resolvedById           String?
+  reason                 String?
+  user                   User                  @relation("PasswordRequestTarget", fields: [userId], references: [id])
+  resolvedBy             User?                 @relation("PasswordRequestResolver", fields: [resolvedById], references: [id])
+
+  @@index([userId, status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  timestamp  DateTime @default(now())
+  userId     String?
+  username   String
+  role       Role?
+  action     Action
+  resource   Resource
+  resourceId String?
+  verdict    Verdict
+  reason     String
+  user       User?    @relation(fields: [userId], references: [id])
+}
+
+model PermissionOverride {
+  id        String   @id @default(cuid())
+  role      Role
+  resource  Resource
+  action    Action
+  allowed   Boolean
+  updatedAt DateTime @updatedAt
+
+  @@unique([role, resource, action])
+}
+
+enum Role {
+  ADMIN
+  FACULTY
+  STUDENT
+}
+
+enum AccountStatus {
+  ACTIVE
+  DEACTIVATED
+}
+
+enum PasswordRequestStatus {
+  PENDING
+  TEMP_PASSWORD_ISSUED
+  COMPLETED
+  REJECTED
+  EXPIRED
+}
+
+enum PasswordRequestSource {
+  STUDENT
+  FACULTY
+  ADMIN
+}
+
+enum Action {
+  VIEW
+  ADD
+  EDIT
+  DELETE
+  LOGIN
+  LOGOUT
+  CLICK
+}
+
+enum Resource {
+  STUDENTS
+  COURSES
+  PERMISSIONS
+  AUDIT
+  ACCOUNTS
+  PASSWORD_REQUESTS
+  SETTINGS
+  SESSION
+}
+
+enum Verdict {
+  ALLOW
+  DENY
+}
